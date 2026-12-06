@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kAzFZQF+vxH3HeM96T69jUeXp8nHQo5lVQzUE5J2Keo='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lQ1Y8rMPXUObRn9USsxLCjUF6AHVEMGiAvGYMMJgri4='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -195,12 +195,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   const pageSize = 24;
   const commuteCap = inventory?.preferences?.maxCommuteMinutes ?? 30;
   const excludedByUser = new Set((inventory?.comparison?.rows ?? []).filter(entry => entry.excludedByUser).map(entry => entry.id));
-  // Owner final-round decisions (2026-12-06): compare 12-month all-in prices only. Cove is dropped
-  // because #1 Citron beats it on price and hassle. Move-in must be on or before 2027-01-01;
+  // Owner final-round decisions (2026-12-06): compare 12-month all-in prices only. Only Cove 465
+  // Geylang (the old #2) is dropped: #1 Citron beats it on price and hassle; other Cove units stay.
+  // Move-in must be on or before 2027-01-01;
   // 2027-01-02 stays as a backup and anything later is too late.
   const FINAL_ROUND = {lease:12, moveInBy:"2027-01-01", backupMoveIn:"2027-01-02",
     ownerAllIn:2750, ownerRent:2600,
-    dropped:[[/^provider:cove-/, "Cove 價格和麻煩程度都不如 #1 Citron，先拿掉"]],
+    dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
     sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核"}};
   function moveInReason(availableFrom) {
     if (!availableFrom || availableFrom <= FINAL_ROUND.moveInBy) return "";
@@ -553,7 +554,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     }).join("");
     return `<details class="emc-table" open><summary>決選總表（12 個月含隱藏費用）</summary><div class="tablewrap"><table>
       <thead><tr><th>方案</th><th>房間大小</th><th>12 個月月均（含費用）</th><th>入住</th><th>通勤</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted">月均＝裸租＋強制月費＋一次性費用與印花稅攤提（依 2026-12-06 費用規格），不含押金和選購服務。區間是費用估算高低值；「+」表示仍有未知必要費用；＊為官網起價。入住須在 ${FINAL_ROUND.moveInBy} 前，${FINAL_ROUND.backupMoveIn} 放備用；Cove 已拿掉。</p></details>`;
+      <p class="muted">月均＝裸租＋強制月費＋一次性費用與印花稅攤提（依 2026-12-06 費用規格），不含押金和選購服務。區間是費用估算高低值；「+」表示仍有未知必要費用；＊為官網起價。入住須在 ${FINAL_ROUND.moveInBy} 前，${FINAL_ROUND.backupMoveIn} 放備用；Cove 465 Geylang 被 Citron 取代已拿掉。</p></details>`;
   }
   function transitLine(row) {
     const route = inventory?.comparison?.transitRoutes?.[row.id];
@@ -668,7 +669,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     $("provider-options-panel").hidden = backups.length === 0;
     $("provider-options-shortcut").hidden = backups.length === 0;
     $("provider-options-count").textContent = `· ${backups.length} 筆`;
-    $("provider-options-note").textContent = `保留備用、已劃除和通勤待核的房源。通勤超過 ${commuteCap} 分鐘、入住晚於 ${FINAL_ROUND.backupMoveIn} 或屬 Cove 即劃除。`;
+    $("provider-options-note").textContent = `保留備用、已劃除和通勤待核的房源。通勤超過 ${commuteCap} 分鐘、入住晚於 ${FINAL_ROUND.backupMoveIn} 即劃除。`;
     $("provider-options-cards").innerHTML = backups.map(card => {
       const status = [card.reason || "通勤待核", card.options.status].join(" · ");
       return viewingCard(card.row, {...card.options, status, state:card.reason.startsWith("已劃除") ? "excluded" : card.options.state});
