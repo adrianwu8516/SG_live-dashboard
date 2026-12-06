@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yo42RZjnFZTxn4W4eFKm3xRYuIBr960tkVU5ZmO2nQo='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gNdQa5s7we6lIZgwPAJt5rRtRWYBnMYMB5egTf7tVc4='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -210,7 +210,9 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
     sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核"},
     viewing:{"99co:ps100-condo-KHpVcg8CPUop3AxMX7DgQv":"明天約看房"},
-    demoted:[[/^provider:cove-3016$/, "你覺得偏小、風格不合"], [/^provider:vichaus/, "你看過後覺得不適合（大型家具須書面同意）"]],
+    // Obor Obor House: only Gabbro is big enough (owner, 2026-12-06); it joins the sweep picks.
+    sweepAdd:[/^provider:figment-obor-obor-house-gabbro-studio$/],
+    demoted:[[/^provider:figment-obor-obor-house-(?!gabbro-studio$)/, "你判定房間太小"], [/^provider:cove-3016$/, "你覺得偏小、風格不合"], [/^provider:vichaus/, "你看過後覺得不適合（大型家具須書面同意）"]],
     // Furniture rules checked on 2026-12-06 (official FAQ/terms; Citron from the viewing notes).
     furniture:[
       [/^owner$/, "看房時屋主表示可調整擺設；加大桌子的空間與同意待書面確認"],
@@ -675,7 +677,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     }
     const ranked = [], backups = [], sweep = [];
     for (const [id, card] of cards) {
-      if (card.group === "sweep") { sweep.push({...card, minutes:comparison.transitRoutes?.[id]?.minutes ?? Infinity}); continue; }
+      const inSweep = (card.group === "sweep" || FINAL_ROUND.sweepAdd.some(pattern => pattern.test(id))) && !demoteReason(id);
+      if (inSweep) { sweep.push({...card, minutes:comparison.transitRoutes?.[id]?.minutes ?? Infinity}); continue; }
       const minutes = comparison.transitRoutes?.[id]?.minutes;
       const reason = exclusionReason(id) || demoteReason(id) || moveInReason(card.availableFrom);
       const item = {...card, reason, minutes:minutes ?? Infinity, excludedByUser:excludedByUser.has(id)};
@@ -694,7 +697,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     sweep.sort((a,b) => Number(a.row.id.startsWith("provider:figment-"))-Number(b.row.id.startsWith("provider:figment-")) ||
       (parseFloat(b.size) || 0)-(parseFloat(a.size) || 0) || (finalPrice(a).sortKey ?? 0)-(finalPrice(b).sortKey ?? 0) || a.minutes-b.minutes);
     $("sweep-panel").hidden = sweep.length === 0;
-    $("sweep-note").textContent = `Cove 和 Figment 全量掃描（2026-12-06）找到 ${sweep.length} 個新候選：獨衛、有窗、通勤 30 分內、12 個月預算內。Cove 依面積排序；Figment 官網沒有面積，依價格排序。`;
+    const picked = sweep.filter(card => card.group !== "sweep").length;
+    $("sweep-note").textContent = `Cove 和 Figment 全量掃描（2026-12-06）的新候選 ${sweep.length} 個：獨衛、有窗、通勤 30 分內、12 個月預算內${picked ? `（另含你指定加入的 ${picked} 個，如 Obor Obor 的 Gabbro Studio）` : ""}。已判定太小的移到備用。Cove 依面積排序；Figment 官網沒有面積，依價格排序。`;
     $("sweep-table").innerHTML = costTable(sweep, {title:"新候選總表（12 個月含隱藏費用）",
       rule:"Figment 面積與空房官網未公布，須向 Figment 詢問；Cove 入住日取自官網。"});
     $("sweep-cards").innerHTML = sweep.map(card => viewingCard(card.row, card.options)).join("");
