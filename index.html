@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9VeUvFEuBSFmEdxFsvjn8a6ZyTgNBzSxzdVL75iG0A0='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kAzFZQF+vxH3HeM96T69jUeXp8nHQo5lVQzUE5J2Keo='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -195,8 +195,21 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   const pageSize = 24;
   const commuteCap = inventory?.preferences?.maxCommuteMinutes ?? 30;
   const excludedByUser = new Set((inventory?.comparison?.rows ?? []).filter(entry => entry.excludedByUser).map(entry => entry.id));
+  // Owner final-round decisions (2026-12-06): compare 12-month all-in prices only. Cove is dropped
+  // because #1 Citron beats it on price and hassle. Move-in must be on or before 2027-01-01;
+  // 2027-01-02 stays as a backup and anything later is too late.
+  const FINAL_ROUND = {lease:12, moveInBy:"2027-01-01", backupMoveIn:"2027-01-02",
+    ownerAllIn:2750, ownerRent:2600,
+    dropped:[[/^provider:cove-/, "Cove 價格和麻煩程度都不如 #1 Citron，先拿掉"]],
+    sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核"}};
+  function moveInReason(availableFrom) {
+    if (!availableFrom || availableFrom <= FINAL_ROUND.moveInBy) return "";
+    return availableFrom <= FINAL_ROUND.backupMoveIn ? `備用 · ${availableFrom} 才能入住` : `已劃除 · ${availableFrom} 才能入住，太晚`;
+  }
   function exclusionReason(id) {
     if (excludedByUser.has(id)) return "已劃除 · 你指定不考慮";
+    const drop = FINAL_ROUND.dropped.find(([pattern]) => pattern.test(id));
+    if (drop) return "已劃除 · " + drop[1];
     const minutes = inventory?.comparison?.transitRoutes?.[id]?.minutes;
     return minutes > commuteCap ? `已劃除 · 通勤 ${minutes} 分鐘，超過 ${commuteCap} 分鐘` : "";
   }
@@ -508,38 +521,39 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
     if (!lines.length) return null;
     return {brand:spec.brand, b, plus, from:spec.from, scopeNote:spec.scopeNote, lines};
   }
-  function costBlock(id, text, row) {
-    const s = costSummary(id, text, row);
-    if (!s) return "";
-    if (s.pending) return `<p class="emc"><strong>含隱藏費用：</strong>待長租報價</p><p class="muted emc-note">${esc(s.pending)}</p>`;
-    const fmt = r => `${r.N} 個月 ${range(r.low, r.high)}${s.plus}${budgetFlag(r) ? `（${budgetFlag(r)}）` : ""}`;
-    const head = s.lines.map(g => `${g.name ? g.name + "：" : ""}${g.results.map(fmt).join(" · ")}`).join("<br>");
-    const first = s.lines[0].results;
-    const once = s.b.once.map(([n, lo, hi, ev]) => `<li>${esc(n)} ${range(lo, hi)}（一次，${ev}）</li>`).join("");
+  // 12-month all-in price lines for one card: [{name, text}] plus the fee breakdown.
+  function finalPrice(card) {
+    const N = FINAL_ROUND.lease;
+    if (card.row.id === "owner") return {lines:[{name:"", text:`${money(FINAL_ROUND.ownerAllIn)} 全包`}],
+      detail:`<li>租金 ${money(FINAL_ROUND.ownerRent)}／月，加水電雜支約 ${money(FINAL_ROUND.ownerAllIn)} 全包（與屋主談定）</li><li>Wi-Fi 包含；印花稅若由租客負擔，另約 S$10／月</li>`};
+    const s = costSummary(card.row.id, card.costText, card.costRow);
+    if (!s) return {lines:[{name:"", text:"費用模型未涵蓋，待報價"}], detail:""};
+    if (s.pending) return {lines:[{name:"", text:"待長租全包報價"}], detail:`<li>${esc(s.pending)}</li>`};
+    const lines = s.lines.map(g => {
+      const r = g.results.find(x => x.N === N);
+      return {name:g.name, text:r ? `${range(r.low, r.high)}${s.plus}${s.from ? "＊" : ""}${budgetFlag(r) ? `（${budgetFlag(r)}）` : ""}` : `${N} 個月報價待核`};
+    });
+    const first = s.lines[0].results.find(x => x.N === N);
+    const once = s.b.once.map(([n, lo, hi, ev]) => `<li>${esc(n)} ${range(lo, hi)}（一次，攤 ${N} 個月，${ev}）</li>`).join("");
     const monthly = s.b.monthly.map(([n, lo, hi, ev]) => `<li>${esc(n)} ${range(lo, hi)}／月（${ev}）</li>`).join("");
-    const stamp = first.map(r => `${r.N} 個月約 ${money(r.stamp)}`).join("、");
-    return `<p class="emc"><strong>含隱藏費用月均：</strong><br>${head}</p>
-      <details class="emc-detail"><summary>費用明細（${esc(s.b.label)} 模型）</summary><ul>
-        <li>裸租${s.from ? "（官網起價，非正式報價）" : ""}：${first.map(r => `${r.N} 個月 ${money(r.R)}`).join("、")}</li>
-        ${monthly}${once}<li>印花稅暫估（裸租總額 0.4%，向下取整）：${esc(stamp)}，按租期攤提</li>
-        <li>押金：${esc(s.b.deposit)}，不計入月均</li>
-        <li>未確認：${esc(s.b.unknown.join("、"))}${s.plus ? "（另有待確認費用，故標 +）" : ""}</li>
-      </ul>${s.scopeNote ? `<p class="muted">${esc(s.scopeNote)}</p>` : ""}</details>`;
+    const detail = (first ? `<li>裸租${s.from ? "（官網起價，非正式報價）" : ""}：${s.lines.map(g => { const r = g.results.find(x => x.N === N); return r ? `${g.name ? g.name + " " : ""}${money(r.R)}` : ""; }).filter(Boolean).join("、")}／月</li>
+        ${monthly}${once}<li>印花稅暫估（裸租總額 0.4%）：約 ${money(first.stamp)}，攤 ${N} 個月</li>` : "") +
+      `<li>押金：${esc(s.b.deposit)}，不計入月均</li><li>未確認：${esc(s.b.unknown.join("、"))}${s.plus ? "（另有待確認費用，故標 +）" : ""}</li>` +
+      (s.scopeNote ? `<li>${esc(s.scopeNote)}</li>` : "");
+    return {lines, detail};
   }
   function costTable(items) {
     const rows = items.map((card, i) => {
-      if (card.row.id === "owner") return `<tr><td>#${i+1} ${esc(card.row.name)}</td><td colspan="2">私人全包價（已談妥，金額不公開）</td></tr>`;
-      const s = costSummary(card.row.id, card.costText, card.costRow);
-      if (!s) return `<tr><td>#${i+1} ${esc(card.row.name)}</td><td colspan="2">費用模型未涵蓋</td></tr>`;
-      if (s.pending) return `<tr><td>#${i+1} ${esc(card.row.name)}</td><td colspan="2">待長租全包報價</td></tr>`;
-      return s.lines.map(g => {
-        const at = N => { const r = g.results.find(x => x.N === N); return r ? `${range(r.low, r.high)}${s.plus}${budgetFlag(r) ? ` · ${budgetFlag(r)}` : ""}` : "—"; };
-        return `<tr><td>#${i+1} ${esc(card.row.name)}${g.name ? " · " + esc(g.name) : ""}${s.from ? "＊" : ""}</td><td>${at(6)}</td><td>${at(12)}</td></tr>`;
-      }).join("");
+      const price = finalPrice(card);
+      const name = card.url ? `<a href="${esc(card.url)}" target="_blank" rel="noopener noreferrer">${esc(card.row.name)} ↗</a>` : esc(card.row.name);
+      const minutes = Number.isFinite(card.minutes) ? `${card.minutes} 分` : "待核";
+      return `<tr><td>#${i+1} ${name}</td><td>${esc(card.size)}</td>
+        <td>${price.lines.map(l => `${l.name ? esc(l.name) + "：" : ""}${esc(l.text)}`).join("<br>")}</td>
+        <td>${esc(card.moveIn)}</td><td>${minutes}</td></tr>`;
     }).join("");
-    return `<details class="emc-table" open><summary>含隱藏費用月均總表（6／12 個月）</summary><div class="tablewrap"><table>
-      <thead><tr><th>方案</th><th>6 個月</th><th>12 個月</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted">依 2026-12-06 費用規格估算：裸租＋強制月費＋一次性費用與印花稅攤提，不含通勤、可退押金和選購服務。區間是費用估算的高低值；「+」表示仍有未知必要費用；＊為官網起價。超預算以 S$${COST_BUDGET.toLocaleString("en-SG")} 為準。</p></details>`;
+    return `<details class="emc-table" open><summary>決選總表（12 個月含隱藏費用）</summary><div class="tablewrap"><table>
+      <thead><tr><th>方案</th><th>房間大小</th><th>12 個月月均（含費用）</th><th>入住</th><th>通勤</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted">月均＝裸租＋強制月費＋一次性費用與印花稅攤提（依 2026-12-06 費用規格），不含押金和選購服務。區間是費用估算高低值；「+」表示仍有未知必要費用；＊為官網起價。入住須在 ${FINAL_ROUND.moveInBy} 前，${FINAL_ROUND.backupMoveIn} 放備用；Cove 已拿掉。</p></details>`;
   }
   function transitLine(row) {
     const route = inventory?.comparison?.transitRoutes?.[row.id];
@@ -595,57 +609,69 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       const actions = available ? listingAction(sourceLink(row), "去原頁確認看房") :
         originalAd ? listingAction(originalAd, "看 99.co 原始刊登") : "";
       cards.set(id, {
-        row, costText:[entry?.note, row.rentLabel].filter(Boolean).join(" "), costRow:row, band: available ? (row.leaseMonths === (preferences?.preferredLeaseMonths ?? 6) ? 1 : 2) : 3,
-        options: {state, status, details, actions, photo: entry?.photo, contacted: comparison.contactStatus?.[id],
-          meta: row.privateAreaSqm == null ? row.area : `${row.privateAreaSqm.toFixed(1)}㎡${available ? "" : "（廣告）"}`,
-          note: entry?.note, cost: costBlock(id, entry?.note, row)},
+        row, costText:[entry?.note, row.rentLabel].filter(Boolean).join(" "), costRow:row,
+        band: available ? (row.leaseMonths === (preferences?.preferredLeaseMonths ?? 6) ? 1 : 2) : 3,
+        url: available ? sourceLink(row) : originalAd ?? "", availableFrom: row.availableFrom ?? "",
+        size: row.privateAreaSqm == null ? "待核" : `${row.privateAreaSqm.toFixed(1)}㎡${available ? "" : "（廣告）"}`,
+        moveIn: row.availableFrom || (/可入住/.test(entry?.note ?? "") ? "廣告標示可入住，日期待核" : "待核"),
+        options: {state, status, actions, photo: entry?.photo, contacted: comparison.contactStatus?.[id], note: entry?.note},
       });
     }
     if (comparison.ownerDealRank) cards.set("owner", {
       row: {id:"owner", name: comparison.ownerDealName || "自有候選", source:"srx", photos:comparison.ownerDealPhotos ?? []},
-      band: 0,
+      band: 0, url: "",
+      size: Number.isFinite(comparison.ownerDealAreaEstimateSqm) ? `約 ${comparison.ownerDealAreaEstimateSqm.toFixed(1)}㎡（戶型圖估算）` : "待實測",
+      moveIn: "待書面確認交屋日",
       options: {state:"owner", status:comparison.ownerDealRentAgreed ? "已看房 · 租金已談妥" : "已看房 · 洽談中", contacted:comparison.ownerDealContacted,
-        meta: Number.isFinite(comparison.ownerDealAreaEstimateSqm) ? `私人報價 · 約 ${comparison.ownerDealAreaEstimateSqm.toFixed(1)}㎡（戶型圖估算，待實測）` : "私人報價 · 面積待實測",
-        details:"待書面確認交屋及租約條款",
-        cost:comparison.ownerDealRentAgreed ? `<p class="emc"><strong>含隱藏費用月均：</strong>私人全包價已談妥（含水電雜支，金額不公開）</p>` : "",
-        note:comparison.ownerDealWetDry ? "乾濕分離：原刊登照片可見玻璃淋浴隔間。" : "乾濕分離待核。"},
+        note:(comparison.ownerDealWetDry ? "乾濕分離：原刊登照片可見玻璃淋浴隔間。" : "乾濕分離待核。") + " 待書面確認交屋及租約條款。"},
     });
     for (const option of comparison.providerOptions ?? []) {
       if (cards.has(option.id)) continue;
       const future = option.status === "future" && option.availableFrom > today;
       const status = future ? `${option.availableFrom} 起可入住` : option.status === "future" ? "入住日與空房待重查" :
         option.status === "over_budget" ? "指定房型報價超預算" : "房型已核 · 報價與空房待核";
+      const month = String(option.price ?? "").match(/(\d{1,2}) 月入住/);
       cards.set(option.id, {
         row:{id:option.id, name:option.title, source:"provider", photos:[option.photo]}, costText:option.price,
         band:option.status === "over_budget" ? 6 : future ? 5 : 4,
-        availableFrom:future ? option.availableFrom : "",
-        options:{state:option.status, status, meta:option.meta, details:option.price, note:option.note, cost:costBlock(option.id, option.price),
-          actions:listingAction(option.url, "看業者官網")},
+        availableFrom:future ? option.availableFrom : "", url: option.url,
+        size: FINAL_ROUND.sizes[option.id] ?? (String(option.meta ?? "").match(/([\d.]+(?:[／–][\d.]+)*㎡)/)?.[1] ?? "待核"),
+        moveIn: future ? option.availableFrom : month ? `${month[1]} 月起（官網），日期待核` : "待核",
+        options:{state:option.status, status, note:option.note, actions:listingAction(option.url, "看業者官網")},
       });
+    }
+    for (const card of cards.values()) {
+      const price = finalPrice(card);
+      card.options.meta = `房間大小：${card.size}`;
+      card.options.cost = `<p class="emc"><strong>12 個月月均（含隱藏費用）：</strong><br>${price.lines.map(l => `${l.name ? esc(l.name) + "：" : ""}${esc(l.text)}`).join("<br>")}</p>
+        <p class="emc-note">入住：${esc(card.moveIn)}</p>
+        <details class="emc-detail"><summary>費用明細與備註</summary><ul>${price.detail}</ul>${card.options.note ? `<p class="muted">${esc(card.options.note)}</p>` : ""}</details>`;
+      card.options.note = "";
     }
     const ranked = [], backups = [];
     for (const [id, card] of cards) {
       const minutes = comparison.transitRoutes?.[id]?.minutes;
-      const reason = exclusionReason(id);
+      const reason = exclusionReason(id) || moveInReason(card.availableFrom);
       const item = {...card, reason, minutes:minutes ?? Infinity, excludedByUser:excludedByUser.has(id)};
       (reason || minutes == null ? backups : ranked).push(item);
     }
     ranked.sort((a,b) => a.band-b.band || (a.availableFrom ?? "").localeCompare(b.availableFrom ?? "") ||
       a.minutes-b.minutes || a.row.name.localeCompare(b.row.name));
-    backups.sort((a,b) => Number(Boolean(b.excludedByUser))-Number(Boolean(a.excludedByUser)) ||
+    backups.sort((a,b) => Number(a.reason.startsWith("已劃除"))-Number(b.reason.startsWith("已劃除")) ||
+      Number(Boolean(b.excludedByUser))-Number(Boolean(a.excludedByUser)) ||
       Number(Boolean(a.reason))-Number(Boolean(b.reason)) || a.minutes-b.minutes || a.row.name.localeCompare(b.row.name));
     $("priority-comparison").hidden = false;
-    $("priority-comparison-note").textContent = `${ranked.length} 個方案 · 先看已看房、可租狀態與租期，再比入住日和通勤。`;
+    $("priority-comparison-note").textContent = `決選 ${ranked.length} 個方案 · 一律以 12 個月含隱藏費用月均比較；入住須在 ${FINAL_ROUND.moveInBy} 前。`;
     $("priority-cost-table").innerHTML = costTable(ranked);
     $("priority-comparison-cards").innerHTML = ranked.map((card, index) =>
       viewingCard(card.row, {...card.options, rank:index+1})).join("");
     $("provider-options-panel").hidden = backups.length === 0;
     $("provider-options-shortcut").hidden = backups.length === 0;
     $("provider-options-count").textContent = `· ${backups.length} 筆`;
-    $("provider-options-note").textContent = `保留已劃除和通勤待核的房源。通勤超過 ${commuteCap} 分鐘即劃除。`;
+    $("provider-options-note").textContent = `保留備用、已劃除和通勤待核的房源。通勤超過 ${commuteCap} 分鐘、入住晚於 ${FINAL_ROUND.backupMoveIn} 或屬 Cove 即劃除。`;
     $("provider-options-cards").innerHTML = backups.map(card => {
       const status = [card.reason || "通勤待核", card.options.status].join(" · ");
-      return viewingCard(card.row, {...card.options, status, state:card.reason ? "excluded" : card.options.state});
+      return viewingCard(card.row, {...card.options, status, state:card.reason.startsWith("已劃除") ? "excluded" : card.options.state});
     }).join("");
   }
   function renderSelection() {
