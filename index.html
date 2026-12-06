@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lQ1Y8rMPXUObRn9USsxLCjUF6AHVEMGiAvGYMMJgri4='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u0ooW5zvNrQABElzEJbRqjEGlmobvD+Qw9FXeQHBZQA='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -202,7 +202,19 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   const FINAL_ROUND = {lease:12, moveInBy:"2027-01-01", backupMoveIn:"2027-01-02",
     ownerAllIn:2750, ownerRent:2600,
     dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
-    sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核"}};
+    sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核"},
+    demoted:[[/^provider:cove-3016$/, "你覺得偏小、風格不合"]],
+    // Furniture rules checked on 2026-12-06 (official FAQ/terms; Citron from the viewing notes).
+    furniture:[
+      [/^owner$/, "看房時屋主表示可調整擺設；加大桌子的空間與同意待書面確認"],
+      [/^provider:cove-/, "官方 FAQ：原有家具不能移走；房內有空間可自添小型家具，不可固定在牆上。大桌子要先問"],
+      [/^99co:ps100-/, "私人整套出租（全配家具），規定未寫，可直接跟屋主／仲介談移走或換家具"],
+      [/^provider:kin-/, "官方 FAQ：原有家具不能移走；空間允許可自添小型家具。C／D／E 已附書桌"],
+      [/^provider:figment-/, "官網沒寫搬動或自添家具的規定；Studio 已附工作桌，要先問"],
+      [/^provider:vichaus/, "官方條款：未經管理方書面同意不得帶入大型家具或電器，牆面不可用釘、螺絲、貼紙"],
+    ]};
+  const furnitureRule = id => FINAL_ROUND.furniture.find(([pattern]) => pattern.test(id))?.[1] ?? "待核";
+  const demoteReason = id => { const d = FINAL_ROUND.demoted.find(([pattern]) => pattern.test(id)); return d ? "備用 · " + d[1] : ""; };
   function moveInReason(availableFrom) {
     if (!availableFrom || availableFrom <= FINAL_ROUND.moveInBy) return "";
     return availableFrom <= FINAL_ROUND.backupMoveIn ? `備用 · ${availableFrom} 才能入住` : `已劃除 · ${availableFrom} 才能入住，太晚`;
@@ -550,10 +562,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       const minutes = Number.isFinite(card.minutes) ? `${card.minutes} 分` : "待核";
       return `<tr><td>#${i+1} ${name}</td><td>${esc(card.size)}</td>
         <td>${price.lines.map(l => `${l.name ? esc(l.name) + "：" : ""}${esc(l.text)}`).join("<br>")}</td>
-        <td>${esc(card.moveIn)}</td><td>${minutes}</td></tr>`;
+        <td>${esc(card.moveIn)}</td><td>${minutes}</td><td>${esc(furnitureRule(card.row.id))}</td></tr>`;
     }).join("");
     return `<details class="emc-table" open><summary>決選總表（12 個月含隱藏費用）</summary><div class="tablewrap"><table>
-      <thead><tr><th>方案</th><th>房間大小</th><th>12 個月月均（含費用）</th><th>入住</th><th>通勤</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <thead><tr><th>方案</th><th>房間大小</th><th>12 個月月均（含費用）</th><th>入住</th><th>通勤</th><th>家具</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted">月均＝裸租＋強制月費＋一次性費用與印花稅攤提（依 2026-12-06 費用規格），不含押金和選購服務。區間是費用估算高低值；「+」表示仍有未知必要費用；＊為官網起價。入住須在 ${FINAL_ROUND.moveInBy} 前，${FINAL_ROUND.backupMoveIn} 放備用；Cove 465 Geylang 被 Citron 取代已拿掉。</p></details>`;
   }
   function transitLine(row) {
@@ -646,13 +658,14 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       card.options.meta = `房間大小：${card.size}`;
       card.options.cost = `<p class="emc"><strong>12 個月月均（含隱藏費用）：</strong><br>${price.lines.map(l => `${l.name ? esc(l.name) + "：" : ""}${esc(l.text)}`).join("<br>")}</p>
         <p class="emc-note">入住：${esc(card.moveIn)}</p>
+        <p class="emc-note">家具：${esc(furnitureRule(card.row.id))}</p>
         <details class="emc-detail"><summary>費用明細與備註</summary><ul>${price.detail}</ul>${card.options.note ? `<p class="muted">${esc(card.options.note)}</p>` : ""}</details>`;
       card.options.note = "";
     }
     const ranked = [], backups = [];
     for (const [id, card] of cards) {
       const minutes = comparison.transitRoutes?.[id]?.minutes;
-      const reason = exclusionReason(id) || moveInReason(card.availableFrom);
+      const reason = exclusionReason(id) || demoteReason(id) || moveInReason(card.availableFrom);
       const item = {...card, reason, minutes:minutes ?? Infinity, excludedByUser:excludedByUser.has(id)};
       (reason || minutes == null ? backups : ranked).push(item);
     }
