@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q7+ocx7JURW+SziUKDlR2V8lp6x7djKVuaC54kGf+gE='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3WnRrEOxPISzz2UkcJKWcDNExn+TRB7YpE6elXS7TWU='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -208,7 +208,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   // 2026-12-07: owner is away on a ~3-month business trip from next week (owner confirmed Japan on 2026-12-07; an earlier note saying Shenzhen was wrong); move-in after the return (mid-March 2027), but reserve now since good units go early. Current vacancy is informational only.
   const FINAL_ROUND = {lease:12, moveInFrom:"2027-03-15", moveInBy:"2027-03-31", backupMoveIn:"2027-04-15",
     ownerAllIn:2750, ownerRent:2600,
-    dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
+    dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 Citron，先拿掉"], [/^owner$/, "你決定放棄（2026-12-07，3 月才入住）"]],
     sizes:{"provider:kin-aljunied-e":"官網未公布，待核", "provider:figment-aviary-house-whistler-studio":"官網未公布，待核",
       "provider:figment-monochrome-house-malvern-studio":"約 26㎡（280 sqft，Figment 確認）", "provider:figment-obor-obor-house-rogue-studio":"約 26㎡（280 sqft，Figment 確認）",
       "provider:figment-pop-house-olympia-studio":"約 21㎡（226 sqft，Figment 確認）", "provider:figment-alawi-house-meissa-room":"約 20㎡（215 sqft，Figment 確認）",
@@ -583,7 +583,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
         ${d.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
       </dl>${d.links.map(([label, url]) => `<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a></p>`).join("")}</details>`;
   }
-  function costTable(items, {title = "決選總表（12 個月含隱藏費用）", rule = `日本出差回來後入住：理想 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy}，${FINAL_ROUND.backupMoveIn} 前放備用；更早能入住的要談延後起租。Cove 465 Geylang 被 Citron 取代已拿掉。`} = {}) {
+  function costTable(items, {title = "決選總表（12 個月含隱藏費用）", rule = `日本出差回來後入住：理想 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy}，${FINAL_ROUND.backupMoveIn} 前放備用；更早能入住的要談延後起租。Citron 已放棄。`} = {}) {
     const rows = items.map((card, i) => {
       const price = finalPrice(card);
       const name = card.url ? `<a href="${esc(card.url)}" target="_blank" rel="noopener noreferrer">${esc(card.row.name)} ↗</a>` : esc(card.row.name);
