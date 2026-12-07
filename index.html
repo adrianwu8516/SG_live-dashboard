@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OTKPQXv0bY7pxHq4QpVT1Pe9Gv0WgKT5eu0XyShcB4A='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q7+ocx7JURW+SziUKDlR2V8lp6x7djKVuaC54kGf+gE='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -205,7 +205,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   // Geylang (the old #2) is dropped: #1 Citron beats it on price and hassle; other Cove units stay.
   // Move-in must be on or before 2027-01-01;
   // 2027-01-02 stays as a backup and anything later is too late.
-  // 2026-12-07: owner is away on a ~3-month business trip from next week (this session was told Japan, another said Shenzhen); move-in after the return (mid-March 2027), but reserve now since good units go early. Current vacancy is informational only.
+  // 2026-12-07: owner is away on a ~3-month business trip from next week (owner confirmed Japan on 2026-12-07; an earlier note saying Shenzhen was wrong); move-in after the return (mid-March 2027), but reserve now since good units go early. Current vacancy is informational only.
   const FINAL_ROUND = {lease:12, moveInFrom:"2027-03-15", moveInBy:"2027-03-31", backupMoveIn:"2027-04-15",
     ownerAllIn:2750, ownerRent:2600,
     dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
@@ -583,7 +583,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
         ${d.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
       </dl>${d.links.map(([label, url]) => `<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a></p>`).join("")}</details>`;
   }
-  function costTable(items, {title = "決選總表（12 個月含隱藏費用）", rule = `出差回來後入住：理想 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy}，${FINAL_ROUND.backupMoveIn} 前放備用；更早能入住的要談延後起租。Cove 465 Geylang 被 Citron 取代已拿掉。`} = {}) {
+  function costTable(items, {title = "決選總表（12 個月含隱藏費用）", rule = `日本出差回來後入住：理想 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy}，${FINAL_ROUND.backupMoveIn} 前放備用；更早能入住的要談延後起租。Cove 465 Geylang 被 Citron 取代已拿掉。`} = {}) {
     const rows = items.map((card, i) => {
       const price = finalPrice(card);
       const name = card.url ? `<a href="${esc(card.url)}" target="_blank" rel="noopener noreferrer">${esc(card.row.name)} ↗</a>` : esc(card.row.name);
@@ -629,24 +629,39 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       </div>
     </article>`;
   }
+  // Priority for the March pool (2026-12-07). A = contact first, B = needs a fact (size) or is ordinary, C = park.
+  function poolPriority(p, r) {
+    const note = p.note || "", end = (p.availability || "").match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    const mates = Number(note.match(/同住約 (\d+)/)?.[1] ?? 0), mid = (r.low + r.high) / 2;
+    if (/太小|放備選|移掉/.test(note) && !/已在決選/.test(note)) return ["C", "你先前判定過"];
+    if (mid > COST_BUDGET + 50) return ["C", "超預算"];
+    if (end && end > FINAL_ROUND.backupMoveIn) return ["C", `現任租約 ${end} 才到期`];
+    if (p.sizeSqm == null) return ["B", "面積待問 Figment"];
+    if (p.roomType === "Room" || /共用衛浴/.test(note)) return ["B", "共用衛浴"];
+    if (p.sizeSqm >= 25 && p.roomType === "Studio") return ["A", "Studio ≥25㎡"];
+    if (p.sizeSqm >= 25 && p.roomType === "主臥套房" && mates <= 4) return ["A", "主臥 ≥25㎡、同住 ≤4 人"];
+    return ["B", "面積 20–25㎡ 或同住人多"];
+  }
   function renderPool() {
     const pool = inventory?.comparison?.marchPool ?? [];
     $("march-pool").hidden = pool.length === 0;
     if (!pool.length) return;
     const order = {cove:0, figment:1};
-    const rows = [...pool].sort((a,b) => order[a.brand]-order[b.brand] || (b.sizeSqm ?? 0)-(a.sizeSqm ?? 0) || a.rent12-b.rent12);
-    const body = rows.map(p => {
-      const r = emc(p.brand, p.rent12, FINAL_ROUND.lease), plus = COST_BRANDS[p.brand].partial ? "+" : "";
+    const scored = pool.map(p => { const r = emc(p.brand, p.rent12, FINAL_ROUND.lease); return {p, r, pr:poolPriority(p, r)}; });
+    const rows = scored.sort((a,b) => a.pr[0].localeCompare(b.pr[0]) || order[a.p.brand]-order[b.p.brand] || (b.p.sizeSqm ?? 0)-(a.p.sizeSqm ?? 0) || a.p.rent12-b.p.rent12);
+    const body = rows.map(({p, r, pr}) => {
+      const plus = COST_BRANDS[p.brand].partial ? "+" : "";
       const flag = budgetFlag(r);
-      return `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} ↗</a></td><td>${esc(p.roomType)}</td>
+      return `<tr><td><strong>${pr[0]}</strong><br><span class="muted">${esc(pr[1])}</span></td><td><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} ↗</a></td><td>${esc(p.roomType)}</td>
         <td>${p.sizeSqm ? esc(p.sizeSqm + "㎡") : "未公布"}<br><span class="muted">${esc(p.sizeSource)}</span></td><td>${money(p.rent12)}</td>
         <td>${range(r.low, r.high)}${plus}${flag ? `<br><strong>${flag}</strong>` : ""}</td><td>${Number.isFinite(p.minutes) ? p.minutes + " 分" : "待核"}</td>
         <td>${esc(p.availability || "—")}</td><td>${esc(p.note || "")}</td></tr>`;
     }).join("");
     const cove = pool.filter(p => p.brand === "cove").length, figment = pool.length - cove;
-    $("march-pool-count").textContent = `· ${pool.length} 筆（Cove ${cove}、Figment ${figment}）`;
-    $("march-pool-note").textContent = `2026-12-07 全量掃描，不看目前有沒有人住，3 月中回來前逐一問能不能租。條件：獨衛、有對外窗、通勤到 CapitaSky ≤30 分（Google Maps 大眾運輸，週三 9:00）、12 個月租金 ≤ S$2,900；Cove 另要求官網面積 ≥20㎡。Figment 官網沒有面積，要請 Figment 報 sqft；已排除你判定過太小或不考慮的房源與共用衛浴房（Meissa 除外）。`;
-    $("march-pool-table").innerHTML = `<div class="tablewrap"><table><thead><tr><th>房源</th><th>房型</th><th>面積</th><th>12 個月租金</th><th>月均（含費用）</th><th>通勤</th><th>目前狀態</th><th>備註</th></tr></thead><tbody>${body}</tbody></table></div>
+    const tally = t => scored.filter(x => x.pr[0] === t).length;
+    $("march-pool-count").textContent = `· ${pool.length} 筆（A ${tally("A")}、B ${tally("B")}、C ${tally("C")}）`;
+    $("march-pool-note").textContent = `分批聯絡，不一次丟整份清單：A 先問（同一棟只算一個詢問）；B 先請 Figment 的自動回覆 agent 報面積，夠大再升 A；C 暫不聯絡。2026-12-07 全量掃描（Cove ${cove}、Figment ${figment}），不看目前有沒有人住。條件：獨衛、有對外窗、通勤到 CapitaSky ≤30 分（Google Maps 大眾運輸，週三 9:00）、12 個月租金 ≤ S$2,900；Cove 另要求官網面積 ≥20㎡。Figment 官網沒有面積，要請 Figment 報 sqft；已排除你判定過太小或不考慮的房源與共用衛浴房（Meissa 除外）。`;
+    $("march-pool-table").innerHTML = `<div class="tablewrap"><table><thead><tr><th>優先</th><th>房源</th><th>房型</th><th>面積</th><th>12 個月租金</th><th>月均（含費用）</th><th>通勤</th><th>目前狀態</th><th>備註</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="muted">月均＝裸租＋強制月費＋一次性費用與印花稅攤提，不含押金。「目前租約到」是現任租客的租約結束日，3 月中前結束的最有機會。</p>`;
   }
   function renderPriority() {
@@ -717,7 +732,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       const price = finalPrice(card);
       card.options.meta = `房間大小：${card.size}`;
       card.options.cost = `<p class="emc"><strong>12 個月月均（含隱藏費用）：</strong><br>${price.lines.map(l => `${l.name ? esc(l.name) + "：" : ""}${esc(l.text)}`).join("<br>")}</p>
-        <p class="emc-note">入住：${esc(card.moveIn)}${!card.availableFrom || card.availableFrom < FINAL_ROUND.moveInFrom ? `<br><strong>起租：</strong>要談延到 ${FINAL_ROUND.moveInFrom} 後起租，否則出差期間要付空租` : ""}</p>
+        <p class="emc-note">入住：${esc(card.moveIn)}${!card.availableFrom || card.availableFrom < FINAL_ROUND.moveInFrom ? `<br><strong>起租：</strong>要談延到 ${FINAL_ROUND.moveInFrom} 後起租，否則日本出差期間要付空租` : ""}</p>
         <p class="emc-note">家具：${esc(furnitureRule(card.row.id))}</p>
         <details class="emc-detail"><summary>費用明細與備註</summary><ul>${price.detail}</ul>${card.options.note ? `<p class="muted">${esc(card.options.note)}</p>` : ""}</details>
         ${dossierBlock(card.dossier)}`;
@@ -736,7 +751,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       Number(Boolean(b.excludedByUser))-Number(Boolean(a.excludedByUser)) ||
       Number(Boolean(a.reason))-Number(Boolean(b.reason)) || a.minutes-b.minutes || a.row.name.localeCompare(b.row.name));
     $("priority-comparison").hidden = false;
-    $("priority-comparison-note").textContent = `現在就聯絡、提前預訂：出差 3 個月，目標 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy} 入住（線上看房）。以下 ${ranked.length} 個是 12/7 的狀態，要逐一確認 3 月中能否預留。`;
+    $("priority-comparison-note").textContent = `先排優先順序再分批聯絡：日本出差 3 個月，目標 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy} 入住（線上看房）。以下 ${ranked.length} 個是 12/7 的狀態，要逐一確認 3 月中能否預留。`;
     $("priority-cost-table").innerHTML = costTable(ranked);
     $("priority-comparison-cards").innerHTML = ranked.map((card, index) =>
       viewingCard(card.row, {...card.options, rank:index+1})).join("");
