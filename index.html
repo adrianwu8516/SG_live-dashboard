@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UB7RUIp6wPTfrYMdZfI56/b+O7jZe3k5J9EkYMfVB8o='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vWzZdaVFnZARi/jOOiX6f0IkgtQxILNWPPFWSaE3e5w='; style-src 'unsafe-inline'; img-src https://almahouse.sg https://coliwoo.com https://kinresidences.com https://media.coveliving.io https://pic2.99.co https://sg1-cdn.pgimgs.com https://static.srx.com.sg https://static.wixstatic.com https://vichaus.com.sg https://www.figment.live https://www.theinitialresidence.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>新加坡搬遷・選房工作台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--fg:#182b27;--muted:#526760;--line:#d5e0dc;--accent:#086957;--soft:#e1f0ea;--card:#fff;--warn:#815309}
@@ -200,7 +200,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
   // Geylang (the old #2) is dropped: #1 Citron beats it on price and hassle; other Cove units stay.
   // Move-in must be on or before 2027-01-01;
   // 2027-01-02 stays as a backup and anything later is too late.
-  // 2026-12-07: owner reports to Shenzhen for ~3 months from next week; search paused, move-in after the return (assumed mid-March 2027).
+  // 2026-12-07: owner reports to Shenzhen for ~3 months from next week; move-in after the return (mid-March 2027), but reserve now since good units go early.
   const FINAL_ROUND = {lease:12, moveInFrom:"2027-03-15", moveInBy:"2027-03-31", backupMoveIn:"2027-04-15",
     ownerAllIn:2750, ownerRent:2600,
     dropped:[[/^provider:cove-2613$/, "價格和麻煩程度都不如 #1 Citron，先拿掉"]],
@@ -709,7 +709,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
       Number(Boolean(b.excludedByUser))-Number(Boolean(a.excludedByUser)) ||
       Number(Boolean(a.reason))-Number(Boolean(b.reason)) || a.minutes-b.minutes || a.row.name.localeCompare(b.row.name));
     $("priority-comparison").hidden = false;
-    $("priority-comparison-note").textContent = `搜尋暫停：深圳 3 個月，預計 2 月下旬重新聯絡、${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy} 入住。以下 ${ranked.length} 個是 12/7 的狀態，空房與報價到時要重查。`;
+    $("priority-comparison-note").textContent = `現在就聯絡、提前預訂：深圳 3 個月，目標 ${FINAL_ROUND.moveInFrom}–${FINAL_ROUND.moveInBy} 入住（線上看房）。以下 ${ranked.length} 個是 12/7 的狀態，要逐一確認 3 月中能否預留。`;
     $("priority-cost-table").innerHTML = costTable(ranked);
     $("priority-comparison-cards").innerHTML = ranked.map((card, index) =>
       viewingCard(card.row, {...card.options, rank:index+1})).join("");
